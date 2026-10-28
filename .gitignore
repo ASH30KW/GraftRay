@@ -1,0 +1,27 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+
+# build products (rebuilt on first use)
+*.ptx
+*.so
+*.o
+
+# NVIDIA OptiX headers: fetched by the user (licence), see docs/INSTALL.md
+graftray/tracer/optix_gs/optix-dev/
+
+# data, weights, outputs, viewer state, third-party checkouts
+data/
+checkpoints/
+outputs/
+viewer_state/
+third_party/
+*.ply
+*.pt
+*.npz
+*.glb
+*.exr
+*.mp4

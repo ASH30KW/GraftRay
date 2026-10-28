@@ -1,0 +1,20 @@
+{
+  "name": "fipt_bedroom",
+  "_comment": "FIPT synthetic bedroom (+Y up). Relative paths resolve against $GRAFTRAY_DATA (default <repo>/data); see docs/SCENE_CONFIG.md.",
+  "ply": "fipt_bedroom/point_cloud.ply",
+  "dataset": "fipt_bedroom/dataset",
+  "materials": "fipt_bedroom/materials",
+  "normals": "fipt_bedroom/materials/normal_world.pt",
+  "light": "fipt_bedroom/lights/light_fit.json",
+  "emitter": "fipt_bedroom/lights/emission_box.pt",
+  "objects": "fipt_bedroom/objects.json",
+  "objects_dir": "objects",
+  "camera": {"eye": [1.20, 1.55, 0.90], "look": [0.00, 0.95, 3.50]},
+  "world_up": [0, 1, 0],
+  "flip_y": false,
+  "albedo_scale": 1.2,
+  "clear_emitter_slab": 0.15,
+  "render_size": [960, 540],
+  "fov_deg": 80,
+  "render_args": ["--per-window-radiance"]
+}

@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "graftray"
+version = "0.1.0"
+description = "GraftRay: physically based mesh insertion into Gaussian Splatting scenes via path tracing"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Jinxin Ai" }, { name = "Matthias Nießner" }]
+license = { text = "MIT" }
+# torch / torchvision come from the CUDA-matched wheels (environment.yml); not pinned here
+dependencies = [
+    "numpy",
+    "scipy",
+    "pillow",
+    "opencv-python",
+    "plyfile",
+    "trimesh",
+    "pygltflib",
+    "gsplat>=1.5",
+    "warp-lang>=1.5",
+    "oidn",
+    "websockets>=12",
+    "imageio",
+    "imageio-ffmpeg",
+    "scikit-learn",
+    "scikit-image",
+    "tqdm",
+]
+
+[project.optional-dependencies]
+# viewer SAM light marking
+sam = ["segment-anything"]
+# benchmark: Mitsuba ground truth + image metrics
+bench = ["mitsuba>=3.5", "torchmetrics[image]", "lpips"]
+# headless recording of viewer sessions
+record = ["playwright"]
+
+[project.urls]
+"Project page" = "https://www.jinxinai.org/graftray/"
+"Paper" = "https://arxiv.org/abs/2610.37036"
+
+[tool.setuptools.packages.find]
+include = ["graftray*"]
+
+[tool.setuptools.package-data]
+"graftray.tracer.optix_gs" = ["*.cu", "*.cpp", "*.h"]
+"graftray.tracer.r3dg_bvh" = ["LICENCE", "include/*", "src/*"]
+"graftray.viewer" = ["*.html"]

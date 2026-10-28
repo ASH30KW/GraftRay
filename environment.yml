@@ -1,0 +1,40 @@
+# Main GraftRay environment (tracer, light fitting, insertion, compositing, viewer).
+#   conda env create -f environment.yml && conda activate graftray && pip install -e .
+# Tested with Python 3.10, PyTorch 2.5.1 + CUDA 12.1 on an RTX 3090 (sm_86).
+# The RGB<->X prior needs its own environment (diffusers 0.20); see docs/INSTALL.md.
+name: graftray
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - cuda-toolkit=12.1          # nvcc + headers for the JIT builds (gsplat, OptiX PTX, r3dg_bvh)
+  - ninja
+  - ffmpeg
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu121
+      - torch==2.5.1
+      - torchvision==0.20.1
+      - gsplat==1.5.3
+      - warp-lang==1.14.0
+      - oidn==0.2.1
+      - numpy<2.3
+      - scipy
+      - pillow
+      - opencv-python
+      - plyfile
+      - trimesh
+      - pygltflib
+      - websockets
+      - imageio
+      - imageio-ffmpeg
+      - scikit-learn
+      - scikit-image
+      - tqdm
+      # optional: SAM light marking in the viewer, benchmark
+      - segment-anything
+      - mitsuba==3.8.0
+      - torchmetrics[image]
+      - lpips

@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GraftRay PT view</title>
+<style>
+  :root { --bg:#0f1012; --panel:#17181b; --panel2:#1d1e22; --fg:#e8e6e1; --mute:#96938b; --acc:#e0a33a;
+          --line:#2b2c31; --pw:300px; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+               font:13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflow:hidden; }
+  /* the image gets the space left of the panel; the panel never covers it */
+  #stage { position:absolute; top:0; bottom:0; left:0; right:var(--pw); display:flex; align-items:center; justify-content:center; }
+  body.nopanel #stage { right:0; }
+  #view { image-rendering:auto; cursor:grab; user-select:none; }
+  #view.obj { cursor:crosshair; }
+  #roibox { position:fixed; border:1px dashed rgba(224,163,58,.7); pointer-events:none; display:none; }
+
+  #panel { position:absolute; top:0; right:0; bottom:0; width:var(--pw); box-sizing:border-box; background:var(--panel);
+           border-left:1px solid var(--line); display:flex; flex-direction:column; }
+  body.nopanel #panel { display:none; }
+  #phead { padding:10px 12px 8px; border-bottom:1px solid var(--line); display:flex; flex-direction:column; gap:6px; }
+  #phead .top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #phead h1 { font-size:12px; margin:0; letter-spacing:.06em; text-transform:uppercase; color:var(--acc); }
+  #pbody { flex:1; min-height:0; overflow-y:auto; padding:2px 12px 12px; }
+  details { border-bottom:1px solid var(--line); padding:6px 0; }
+  details:last-child { border-bottom:0; }
+  summary { cursor:pointer; list-style:none; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--mute);
+            padding:3px 0; display:flex; justify-content:space-between; user-select:none; }
+  summary::-webkit-details-marker { display:none; }
+  summary::after { content:"▸"; } details[open] > summary::after { content:"▾"; }
+  summary:hover { color:var(--fg); }
+  .sec { display:flex; flex-direction:column; gap:6px; padding-top:4px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .row label, .fld label { color:var(--mute); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; }
+  .fld { display:flex; flex-direction:column; gap:2px; }
+  .fld label { font-size:11px; }
+  input[type=number], select, input[type=search] { background:var(--panel2); color:var(--fg); border:1px solid var(--line);
+      border-radius:4px; padding:3px 5px; font:inherit; box-sizing:border-box; min-width:0; }
+  .fld input, .fld select { width:100%; }
+  .fld .chk input { width:auto; }
+  .row input[type=number] { width:80px; }
+  .row select { flex:1; max-width:180px; }
+  .chk { display:flex; align-items:center; gap:6px; color:var(--mute); cursor:pointer; }
+  .chk input { margin:0; accent-color:var(--acc); }
+  .btns { display:flex; gap:6px; flex-wrap:wrap; }
+  .btns.fill > button { flex:1; white-space:nowrap; padding:4px 4px; }
+  button { background:#26272c; color:var(--fg); border:1px solid var(--line); border-radius:4px; padding:4px 8px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline:1px solid var(--acc); outline-offset:1px; }
+  button.on { border-color:var(--acc); color:var(--acc); background:#2e2718; }
+  button:disabled { opacity:.5; cursor:default; }
+  button.small { font-size:11px; padding:1px 6px; }
+  #bar { height:4px; background:#2a2b30; border-radius:2px; overflow:hidden; }
+  #bar > div { height:100%; width:0; background:var(--acc); }
+  #stat { color:var(--mute); font-size:12px; font-variant-numeric:tabular-nums; }
+  #msg { color:var(--acc); font-size:12px; min-height:1.2em; }
+  .hint { color:var(--mute); font-size:11px; }
+
+  #libtools { display:flex; gap:6px; }
+  #libq { flex:1; }
+  #libgrid .cat { color:var(--mute); font-size:11px; margin:6px 0 3px; text-transform:uppercase; letter-spacing:.05em; }
+  #libgrid .tiles { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px; }
+  #libgrid .tile { min-width:0; background:var(--panel2); border:1px solid var(--line); border-radius:4px; cursor:pointer; padding:2px; text-align:center; }
+  #libgrid .tile img, #libgrid .tile .ph { width:100%; aspect-ratio:1; object-fit:contain; display:block; }
+  #libgrid .tile .ph { display:flex; align-items:center; justify-content:center; color:var(--mute); font-size:10px; }
+  #libgrid .tile span { font-size:10px; color:var(--mute); display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #libgrid .tile.on { border-color:var(--acc); }
+  #libgrid .tile.on span { color:var(--acc); }
+  #libgrid .tile:hover { border-color:#6a6b70; }
+  #libgrid .empty { color:var(--mute); font-size:12px; padding:6px 0; }
+  #place { color:var(--mute); font-variant-numeric:tabular-nums; font-size:12px; }
+
+  .float { position:absolute; background:rgba(23,24,27,.92); border:1px solid var(--line); border-radius:6px; }
+  #mapbox { left:10px; top:10px; padding:6px; }
+  #mapbox canvas { display:block; cursor:pointer; max-width:260px; max-height:260px; }
+  #mapbox .cap { color:var(--mute); font-size:11px; margin-top:3px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  #mapbox[data-hidden] .cap span { display:none; }
+  #help { left:10px; bottom:10px; color:var(--mute); padding:6px 10px; max-width:min(720px, calc(100vw - var(--pw) - 40px)); font-size:12px; }
+  body.nopanel #help { max-width:min(720px, calc(100vw - 120px)); }
+  #panelshow { position:absolute; top:10px; right:10px; display:none; }
+  body.nopanel #panelshow { display:block; }
+  #helpshow { position:absolute; left:10px; bottom:10px; display:none; }
+  #lmarks { position:fixed; inset:0; pointer-events:none; }
+  #lmarks span { position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%; border:2px solid #ffd27a;
+                 background:rgba(255,210,122,.25); color:#ffd27a; font:10px/12px system-ui, sans-serif; text-align:center; }
+  #lmarks span.area { border-radius:3px; }
+  #lmarks span.on { border-color:#fff; color:#fff; background:rgba(255,255,255,.3); }
+  input[type=color] { width:100%; height:26px; padding:0 2px; background:var(--panel2); border:1px solid var(--line); border-radius:4px; }
+  .tabs { display:flex; gap:0; border:1px solid var(--line); border-radius:5px; overflow:hidden; }
+  .tabs button { flex:1; border:0; border-radius:0; padding:5px 4px; background:transparent; color:var(--mute); }
+  .tabs button.on { background:#2e2718; color:var(--acc); }
+  body.sltab #d_sel, body.sltab #d_lights, body.sltab #d_lib { display:none; }
+  body:not(.sltab) #d_sl { display:none; }
+  #sllist { display:flex; flex-direction:column; gap:2px; max-height:220px; overflow-y:auto; }
+  #sllist .it { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:6px; padding:3px 5px; border:1px solid transparent;
+                border-radius:4px; cursor:pointer; font-size:12px; }
+  #sllist .it:hover { border-color:var(--line); }
+  #sllist .it.on { border-color:var(--acc); background:#2e2718; }
+  #sllist .it .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #sllist .it .L { color:var(--mute); font-variant-numeric:tabular-nums; font-size:11px; }
+  #sllist .it .L.cap { color:#ff8a6a; }
+  #sllist .sw { width:10px; height:10px; border-radius:2px; border:1px solid #0006; }
+  .rgb3 { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px; }
+  .mv3 { display:grid; grid-template-columns:auto 1fr 1fr; gap:4px; align-items:center; }
+  .mv3 span { color:var(--mute); font-size:11px; }
+  #slsvg { position:fixed; pointer-events:none; overflow:hidden; }
+  #slsvg polygon { fill:rgba(255,210,122,.08); stroke:#ffd27a; stroke-width:1.5; }
+  #slsvg polygon.off { stroke:#8a8b90; stroke-dasharray:4 3; fill:none; }
+  #slsvg polygon.sel { stroke:#fff; stroke-width:2.5; fill:rgba(255,255,255,.12); }
+  #slsvg text { fill:#ffd27a; font:11px system-ui, sans-serif; paint-order:stroke; stroke:#000a; stroke-width:3px; }
+  #slmask { position:fixed; pointer-events:none; image-rendering:pixelated; }
+  #slsvg circle { stroke:#000; stroke-width:1.5; }
+  #slbox { position:fixed; border:1.5px dashed #6ad0ff; background:rgba(106,208,255,.12); pointer-events:none; display:none; }
+  img.marking { cursor:crosshair !important; }
+  kbd { background:#2a2b30; border-radius:3px; padding:0 5px; color:var(--fg); }
+</style>
+</head>
+<body>
+<div id="stage"><img id="view" alt="path-traced view" draggable="false"></div>
+<div id="roibox"></div>
+<div id="lmarks"></div>
+<img id="slmask" alt="" hidden><svg id="slsvg"></svg><div id="slbox"></div>
+<button id="panelshow" title="P: show the panel">⚙ Panel</button>
+<aside id="panel">
+  <div id="phead">
+    <div class="top"><h1>Path-traced preview</h1>
+      <button id="panelhide" class="small" title="P: hide / show this panel">Hide</button></div>
+    <div class="row"><select id="scene" style="max-width:none" title="switching restarts the viewer (about a minute)"></select></div>
+    <div id="bar"><div></div></div>
+    <div id="stat">connecting…</div>
+    <div id="msg"></div>
+    <div class="btns fill">
+      <button id="reset" title="H: back to the start view">Start view</button>
+      <button id="snap" title="save the current image">Snapshot</button>
+      <button id="save" title="write the object placement to objects.json">Save objects</button>
+    </div>
+    <div class="btns fill" id="viewsbtns" style="display:none">
+      <button id="saveview" title="append the current camera to the scene's views/views.json">Save view</button>
+      <button id="clearviews" title="empty the scene's views/views.json">Clear views</button>
+    </div>
+    <div class="tabs" role="tablist"><button id="tab_obj" class="on" role="tab">Objects</button><button id="tab_sl" role="tab">Scene lights</button></div>
+  </div>
+  <div id="pbody">
+    <details id="d_view" open><summary>View</summary><div class="sec">
+      <div class="grid2">
+        <div class="fld"><label for="mode">Shows</label>
+          <select id="mode"><option value="composite">Composite</option><option value="pt">PT (raw)</option><option value="3dgs">3DGS</option></select></div>
+        <div class="fld"><label for="fov">FOV (°)</label><input id="fov" type="number" min="20" max="120" step="1" value="80"></div>
+        <div class="fld"><label for="exp">Exposure</label><input id="exp" type="number" min="0.05" max="20" step="0.05" value="1"></div>
+        <div class="fld"><label for="k">Object k</label><input id="k" type="number" min="0.05" max="20" step="0.05" value="1"></div>
+      </div>
+    </div></details>
+
+    <details id="d_quality" open><summary>Render quality</summary><div class="sec">
+      <div class="grid2">
+        <div class="fld" style="grid-column:1 / -1"><label for="res">Resolution</label>
+          <select id="res">
+            <option>128x72</option><option>256x144</option><option>384x216</option><option>640x360</option><option selected>960x540</option><option>1280x720</option>
+            <option>1920x1080</option><option>2048x1152</option><option>128x128</option><option>256x256</option><option>512x512</option><option>768x768</option><option>1024x1024</option><option>1024x768</option>
+          </select></div>
+        <div class="fld"><label for="spp">Target spp</label><input id="spp" type="number" min="1" max="4096" step="1" value="64"></div>
+        <div class="fld"><label for="step">spp per pass</label><input id="step" type="number" min="1" max="256" step="1" value="4"></div>
+        <div class="fld"><label for="depth">Max bounces</label><input id="depth" type="number" min="1" max="16" step="1" value="6"></div>
+        <div class="fld" style="justify-content:flex-end"><label class="chk" for="dn"><input id="dn" type="checkbox"> Denoise at end</label></div>
+      </div>
+      <label class="chk" for="roi"><input id="roi" type="checkbox" checked> Trace only around the objects</label>
+      <div class="row" style="padding-left:20px">
+        <label class="chk" for="roibox_on"><input id="roibox_on" type="checkbox" checked> Show frame</label>
+        <span class="row" style="gap:4px"><label for="roim">margin ×</label><input id="roim" type="number" min="0" max="3" step="0.05" value="0.35" style="width:64px"></span>
+      </div>
+    </div></details>
+
+    <details id="d_sel" open><summary>Selected object</summary><div class="sec">
+      <select id="objs" style="width:100%"><option value="-1">— none —</option></select>
+      <div id="place">—</div>
+      <div class="btns fill">
+        <button id="objmode" title="M: arrows / keys move the selected object">Move mode</button>
+        <button id="focus" title="F: fly to the next object">Find</button>
+        <button id="remove" title="remove the selected object">Remove</button>
+      </div>
+      <button id="lampon" title="lamps: a light at its bulb, the shade wrapped in area lights; again to switch off">Light up / switch off</button>
+      <div class="row"><label>Tilt</label>
+        <span class="btns">
+          <button class="small tiltb" data-p="5" data-r="0" title="T: tip its top away from you">T ↥</button>
+          <button class="small tiltb" data-p="-5" data-r="0" title="G: tip its top towards you">G ↧</button>
+          <button class="small tiltb" data-p="0" data-r="-5" title="V: tip it to the left">V ↶</button>
+          <button class="small tiltb" data-p="0" data-r="5" title="B: tip it to the right">B ↷</button>
+          <button class="small" id="upright" title="R: stand it upright again (keeps its turn)">R upright</button>
+        </span></div>
+      <div class="row"><label for="nstep">Arrow step (m)</label><input id="nstep" type="number" min="0.005" max="1" step="0.005" value="0.05"></div>
+      <div class="hint">arrows move · U/J up/down · , . turn · T/G V/B tilt · R upright · + − scale · Shift ×4 · Alt (⌥ Option) fine</div>
+    </div></details>
+
+    <details id="d_lights" open><summary>Lights</summary><div class="sec">
+      <div class="btns fill">
+        <button id="laddp" title="then click in the image: a point light 30 cm off that surface">+ Point light…</button>
+        <button id="ladda" title="then click on a surface (e.g. the ceiling): a glowing panel on it">+ Area light…</button>
+      </div>
+      <select id="lsel" style="width:100%"><option value="-1">— no light selected —</option></select>
+      <div class="grid2">
+        <div class="fld"><label for="lpow">Power</label><input id="lpow" type="number" min="0" max="10000" step="0.5" value="5"></div>
+        <div class="fld"><label for="lcol">Colour</label><input id="lcol" type="color" value="#ffe6bf"></div>
+        <div class="fld"><label for="lsize">Size (m, area light)</label><input id="lsize" type="number" min="0.02" max="5" step="0.05" value="0.4"></div>
+        <div class="fld"><label for="lglow">Shade brightness (lamps)</label><input id="lglow" type="number" min="0" max="10" step="0.05" value="0.3"></div>
+        <div class="fld" style="grid-column:1 / -1"><button id="ldel">Remove light</button></div>
+      </div>
+      <label class="chk" for="lmarks_on"><input id="lmarks_on" type="checkbox"> Show light markers (numbers on the image)</label>
+      <div class="hint">select a light: arrows move it, U/J (PgUp/PgDn) up/down · Esc deselects</div>
+    </div></details>
+
+    <details id="d_sl" open><summary>Scene lights (windows, lamps)</summary><div class="sec">
+      <div id="sllist"><div class="hint">no lights in this scene's light file</div></div>
+      <div class="grid2">
+        <div class="fld"><label for="slkind">New light is a</label><select id="slkind">
+          <option value="window">window (kept vertical)</option><option value="ceiling_light">ceiling light (kept flat)</option>
+          <option value="lamp">lamp (free plane)</option><option value="other">other (free plane)</option></select></div>
+        <div class="fld"><label>&nbsp;</label><label class="chk" for="slinto" title="merge this pick into the light selected above (a window seen in two parts)">
+          <input id="slinto" type="checkbox"> add to selected</label></div>
+      </div>
+      <div class="btns fill">
+        <button id="slpick" title="K: click on a window / lamp, SAM segments it">Pick with SAM (K)</button>
+        <button id="slmw" class="small" title="fallback: drag a box over it, no SAM">Box…</button>
+      </div>
+      <div id="slsam" class="btns fill" hidden>
+        <button id="slok" title="Enter">Confirm ⏎</button><button id="slcyc" title="Tab: SAM's other masks">Next mask ⇥</button>
+        <button id="slundo" title="Backspace">Undo</button><button id="slclrm" title="Esc">Clear</button>
+      </div>
+      <div class="hint" id="slsamhint" hidden>click = include · right-click / ⌥-click = exclude · Tab other mask · Enter confirm</div>
+      <div id="sled" class="sec" style="padding:0">
+        <div class="row"><label class="chk" for="slon"><input id="slon" type="checkbox"> On</label>
+          <span class="hint" id="slname">—</span></div>
+        <div class="fld"><label>Radiance R G B (linear, per m² sr)</label>
+          <div class="rgb3"><input id="slr" type="number" min="0" step="0.5"><input id="slg" type="number" min="0" step="0.5"><input id="slb" type="number" min="0" step="0.5"></div></div>
+        <div class="btns fill"><button class="slk" data-k="0.5">×0.5</button><button class="slk" data-k="0.8">×0.8</button>
+          <button class="slk" data-k="1.25">×1.25</button><button class="slk" data-k="2">×2</button></div>
+        <div class="grid2">
+          <div class="fld"><label for="slw">Width (m)</label><input id="slw" type="number" min="0.04" max="20" step="0.05"></div>
+          <div class="fld"><label for="slh">Height (m)</label><input id="slh" type="number" min="0.04" max="20" step="0.05"></div>
+          <div class="fld" style="grid-column:1 / -1"><label for="slt">Cleared depth (m) — Gaussians this close to the light are removed (glass, sky)</label>
+            <input id="slt" type="number" min="0" max="2" step="0.02"></div>
+        </div>
+        <div class="mv3"><span>along width</span><button class="slm" data-a="du" data-s="-1">◀</button><button class="slm" data-a="du" data-s="1">▶</button>
+          <span>along height</span><button class="slm" data-a="dv" data-s="-1">▼</button><button class="slm" data-a="dv" data-s="1">▲</button>
+          <span>in / out</span><button class="slm" data-a="dn" data-s="-1">push in</button><button class="slm" data-a="dn" data-s="1">pull out</button></div>
+        <div class="row"><label for="slstep">Move step (m)</label><input id="slstep" type="number" min="0.005" max="1" step="0.005" value="0.05"></div>
+        <button id="sldel">Remove this light</button>
+      </div>
+      <label class="chk" for="slshow"><input id="slshow" type="checkbox" checked> Show light outlines</label>
+      <label class="chk" for="slclr"><input id="slclr" type="checkbox"> Tint removed Gaussians (pink)</label>
+      <div class="row"><label>Capture views</label><span class="btns"><button id="slvp" class="small">◀</button>
+        <span class="hint" id="slvi">—</span><button id="slvn" class="small">▶</button></span></div>
+      <button id="slsave" title="writes scene_lights.json + scene_emitter.pt next to objects.json; the scene uses them after a restart">Save scene lights</button>
+      <div class="hint">radiance of a newly marked light starts at the median of the others; fitting it to the photos comes next</div>
+    </div></details>
+
+    <details id="d_lib" open><summary>Add object</summary><div class="sec">
+      <select id="lib" hidden></select>
+      <div id="libtools"><input id="libq" type="search" placeholder="Filter by name" autocomplete="off">
+        <select id="libcat" title="category"><option value="">All</option></select></div>
+      <div class="row"><span class="hint" id="libsel">click a thumbnail, then click in the image</span>
+        <button id="add" title="then click in the image where it should stand">Place…</button></div>
+      <div id="libgrid"></div>
+    </div></details>
+  </div>
+</aside>
+<div id="mapbox" class="float"><canvas id="map" width="300" height="300"></canvas>
+  <div class="cap"><span>click: go · blue dot: its view · Shift: look</span><button id="maphide" class="small">hide</button></div></div>
+<button id="helpshow" title="I: show the key help">? Keys</button>
+<div id="help" class="float"><button id="helphide" class="small" title="I: hide" style="float:right;margin-left:10px">hide</button>
+  <b>Camera</b>: drag or <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> look · right/<kbd>Shift</kbd>-drag pan · wheel forward/back · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Q</kbd>/<kbd>E</kbd> down/up, <kbd>Shift</kbd> fast<br>
+  <b>Object</b> (<kbd>M</kbd> or pick from the list): <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>PgUp</kbd>/<kbd>PgDn</kbd> or <kbd>U</kbd>/<kbd>J</kbd> up/down · <kbd>,</kbd> <kbd>.</kbd> turn 5° · <kbd>T</kbd>/<kbd>G</kbd> tip away/towards, <kbd>V</kbd>/<kbd>B</kbd> tip left/right, <kbd>R</kbd> upright · <kbd>+</kbd>/<kbd>-</kbd> scale 5% · <kbd>Esc</kbd> deselect · <kbd>Shift</kbd> bigger steps, <kbd>⌥ Option</kbd>/<kbd>Alt</kbd> finer<br>
+  <kbd>P</kbd> panel · <kbd>I</kbd> this help · <kbd>F</kbd> find object · <kbd>H</kbd> start view
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const img = $('view');
+  let ws = null, W = 960, H = 540, up = [0, 1, 0], A = [1, 0, 0], B = [0, 0, 1];
+  let pos = [0, 0, 0], yaw = 0, pitch = 0, home = null, focusIdx = -1, session = null;
+  let lightSel = -1, placeKind = 'obj';
+  let objMode = false, picked = -1, dragging = false, lastSent = 0, dirty = false;
+  const keys = new Set();
+
+  const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+  const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const add = (a, b, s = 1) => a.map((x, i) => x + s * b[i]);
+  const sub = (a, b) => a.map((x, i) => x - b[i]);
+  const mul = (a, s) => a.map(x => x * s);
+  const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+  function setBasis(u) { up = norm(u); const t = Math.abs(up[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    A = norm(cross(t, up)); B = cross(up, A); }
+  const forward = () => add(add(mul(A, Math.cos(pitch) * Math.sin(yaw)), mul(B, Math.cos(pitch) * Math.cos(yaw))), up, Math.sin(pitch));
+  const right = () => norm(cross(forward(), up));
+  function setForward(f) { f = norm(f); pitch = Math.asin(Math.max(-1, Math.min(1, dot(f, up))));
+    yaw = Math.atan2(dot(f, A), dot(f, B)); }
+  const wsSend = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+  function sendPose(force) {
+    const now = performance.now();
+    if (!force && now - lastSent < 60) { dirty = true; return; }
+    lastSent = now; dirty = false; wsSend({ t: 'pose', pos, fwd: forward() });
+    if (typeof slMask !== 'undefined' && slMask && (slMask.png || (slMask.pts || []).length)) { slMask = null; drawMask(); wsSend({ t: 'sam_clear' }); }
+  }
+  function settings() {
+    const [w, h] = $('res').value.split('x').map(Number);
+    wsSend({ t: 'settings', W: w, H: h, fov: +$('fov').value, spp_target: +$('spp').value, spp_step: +$('step').value,
+             max_depth: +$('depth').value, denoise: $('dn').checked, mode: $('mode').value,
+             exposure: +$('exp').value, k: +$('k').value, roi: $('roi').checked, roi_margin: +$('roim').value });
+  }
+  ['mode', 'res', 'fov', 'spp', 'step', 'depth', 'exp', 'k', 'dn', 'roi', 'roim'].forEach(id => $(id).addEventListener('change', settings));
+
+  function connect() {
+    ws = new WebSocket(`ws://${location.hostname}:${(+location.port || 80) + 1}`);
+    ws.binaryType = 'blob';
+    ws.onopen = () => { $('stat').textContent = 'connected'; };
+    ws.onclose = () => { $('stat').textContent = 'disconnected — retrying'; setTimeout(connect, 1500); };
+    ws.onmessage = ev => {
+      if (typeof ev.data !== 'string') {
+        const u = URL.createObjectURL(ev.data); const old = img.src; img.src = u; fitView();
+        if (old && old.startsWith('blob:')) URL.revokeObjectURL(old); return;
+      }
+      const m = JSON.parse(ev.data);
+      if (m.t === 'hello') {
+        setBasis(m.up);
+        // a new server session (restart): start from its start view, not from the camera this page kept
+        if (!home || m.session !== session) {
+          home = { pos: [...m.home.pos], fwd: [...m.home.fwd] };
+          pos = [...(m.pos || home.pos)]; setForward(m.fwd || home.fwd);     // the server's current view
+          session = m.session;
+        }
+        W = m.W; H = m.H;
+        $('res').value = `${m.W}x${m.H}`; if ($('res').value !== `${m.W}x${m.H}`) {
+          const o = document.createElement('option'); o.textContent = `${m.W}x${m.H}`; $('res').appendChild(o); $('res').value = o.textContent; }
+        $('fov').value = m.fov; $('spp').value = m.spp_target; $('step').value = m.spp_step; $('depth').value = m.max_depth;
+        $('dn').checked = m.denoise; $('mode').value = m.mode; $('exp').value = m.exposure; $('k').value = m.k;
+        $('roi').checked = m.roi; $('roim').value = m.roi_margin;
+        sendPose(true);
+        wsSend({ t: 'lib' });
+        $('viewsbtns').style.display = m.views_export ? '' : 'none';
+        if (m.scenes && m.scenes.length) {
+          $('scene').innerHTML = m.scenes.map(n => `<option${n === m.scene ? ' selected' : ''}>${n}</option>`).join('');
+        }
+        if (m.map) setMap(m.map);
+        if (m.objects) fillObjs(m.objects);
+        fillLights(m.lights);
+        if (m.slights) fillSL(m.slights);
+      } else if (m.t === 'slmask') {
+        slMask = m; drawMask(); if (m.msg) $('msg').textContent = m.msg;
+        else if (m.n) $('msg').textContent = `SAM mask ${m.k + 1}/${m.n} (score ${m.score}) — Enter confirms, Tab other mask`;
+      } else if (m.t === 'slights') {
+        fillSL(m); if (m.msg) $('msg').textContent = m.msg;
+      } else if (m.t === 'lights') {
+        fillLights(m); if (m.msg) $('msg').textContent = m.msg;
+      } else if (m.t === 'lib') {
+        const cur = $('lib').value;
+        const sig = JSON.stringify([m.items, m.thumbs, m.pending]);
+        if (sig === libSig) { fillObjs(m.objects); return; }
+        libSig = sig; libMsg = m;
+        const cats = [...new Set(m.items.map(n => { const i = n.lastIndexOf('/'); return i < 0 ? '' : n.slice(0, i); }))].filter(Boolean).sort();
+        const cc = $('libcat').value;
+        $('libcat').innerHTML = '<option value="">All</option>' + cats.map(c => `<option>${c}</option>`).join('');
+        if (cats.includes(cc)) $('libcat').value = cc;
+        drawLib(m);
+        const groups = {};                               // category folders as option groups
+        for (const n of m.items) { const i = n.lastIndexOf('/'); (groups[i < 0 ? '' : n.slice(0, i)] ||= []).push(n); }
+        $('lib').innerHTML = Object.keys(groups).sort().map(g => {
+          const opts = groups[g].map(n => `<option value="${n}">${n.slice(n.lastIndexOf('/') + 1)}</option>`).join('');
+          return g ? `<optgroup label="${g}">${opts}</optgroup>` : opts; }).join('');
+        if (m.items.includes(cur)) $('lib').value = cur;
+        showLibSel();
+        fillObjs(m.objects);
+      } else if (m.t === 'objects') {
+        fillObjs(m.names); picked = -1;
+        $('msg').textContent = m.msg || ''; $('add').disabled = false;
+      } else if (m.t === 'frame') {
+        W = m.W; H = m.H; objsOnMap = m.objs || objsOnMap; drawMap();
+        if (m.objs) fillObjs(m.objs.map(o => o[0]));        // another client (a script) may have changed the objects
+        drawRoi(m.roi); drawMarks(m.lights); drawSL(m.slrects);
+        $('bar').firstElementChild.style.width = `${Math.min(100, 100 * m.spp / m.target)}%`;
+        $('stat').textContent = `${m.W}×${m.H} · ${m.spp}/${m.target} spp · ${m.ms} ms/pass · ${m.elapsed} s` +
+          (m.mode === 'composite' && m.k_match ? ` · matched k ${m.k_match}` : '');
+      } else if (m.t === 'picked') {
+        pickState = m.obj >= 0 ? 'obj' : 'none';
+        if (m.obj >= 0) { picked = m.obj; $('objs').value = String(m.obj); $('msg').textContent = `picked ${m.name}`; lightSel = -1; $('lsel').value = '-1'; }
+      } else if (m.t === 'placed') {
+        if (m.obj >= 0) { picked = m.obj; $('objs').value = String(m.obj);
+          $('place').textContent = `(${m.pos.map(v => v.toFixed(2)).join(', ')}) · ${m.yaw.toFixed(0)}°` + (m.tilt ? ` · tilt ${m.tilt.toFixed(0)}°` : '') + ` · ×${m.scale.toFixed(2)}`; }
+        else $('place').textContent = '—';
+      } else if (m.t === 'focus') {
+        if (m.centers && m.centers.length) {
+          focusIdx = (focusIdx + 1) % m.centers.length;
+          const c = m.centers[focusIdx], d = Math.max(1.2, 3 * m.radii[focusIdx]);
+          let f = forward(); f = norm(sub(f, mul(up, dot(f, up))));
+          pos = add(add(c, f, -d), up, 0.2 * d); setForward(sub(c, pos)); sendPose(true);
+          $('msg').textContent = `focused on ${m.names[focusIdx]}`;
+        }
+      } else if (m.t === 'status') { $('msg').textContent = m.msg; }
+    };
+  }
+  // ---- scene lights tab ----
+  let SL = { items: [], sel: -1 }, slRects = [], slMarking = null, slBox = null, slView = -1;
+  function setTab(sl) {
+    document.body.classList.toggle('sltab', sl); $('tab_sl').classList.toggle('on', sl); $('tab_obj').classList.toggle('on', !sl);
+    try { localStorage.setItem('ptv_tab', sl ? 'sl' : 'obj'); } catch (e) {}
+    if (!sl) { setMarking(null); setPicking(false); }
+    drawMask();
+    drawSL(slRects);
+  }
+  $('tab_obj').onclick = () => setTab(false); $('tab_sl').onclick = () => setTab(true);
+  const lfmt = L => L.map(x => x >= 100 ? x.toFixed(0) : x.toFixed(1)).join(' · ');
+  const lsw = L => { const m = Math.max(...L, 1e-6); return `rgb(${L.map(x => Math.round(255 * Math.pow(x / m, 1 / 2.2))).join(',')})`; };
+  function fillSL(m) {
+    SL = m;
+    $('sllist').innerHTML = m.items.length ? m.items.map((w, i) => {
+      const cap = Math.max(...w.L) >= 199;
+      return `<div class="it${i === m.sel ? ' on' : ''}" data-i="${i}" title="${w.name}${cap ? ' — at the fit\'s 200 cap: something in front of it probably blocks it' : ''}">` +
+        `<input type="checkbox" data-i="${i}"${w.on ? ' checked' : ''} title="on / off">` +
+        `<span class="nm">${i + 1}. ${w.name} <span class="hint">${(2 * w.half_size[0]).toFixed(2)}×${(2 * w.half_size[1]).toFixed(2)} m</span></span>` +
+        `<span class="L${cap ? ' cap' : ''}"><span class="sw" style="display:inline-block;background:${lsw(w.L)}"></span> ${lfmt(w.L)}</span></div>`; }).join('')
+      : '<div class="hint">no lights yet — mark a window or lamp below</div>';
+    $('sllist').querySelectorAll('.it').forEach(el => el.onclick = e => {
+      if (e.target.tagName === 'INPUT') return; wsSend({ t: 'sl_sel', i: +el.dataset.i }); });
+    $('sllist').querySelectorAll('input[type=checkbox]').forEach(el => el.onchange = () => wsSend({ t: 'sl_set', i: +el.dataset.i, on: el.checked }));
+    const w = m.items[m.sel];
+    $('sled').querySelectorAll('input,button').forEach(el => el.disabled = !w);
+    if (w) {
+      $('slname').textContent = `${m.sel + 1}. ${w.name}`; $('slon').checked = w.on;
+      ['slr', 'slg', 'slb'].forEach((id, k) => { if (document.activeElement !== $(id)) $(id).value = +w.L[k].toFixed(3); });
+      $('slw').value = +(2 * w.half_size[0]).toFixed(3); $('slh').value = +(2 * w.half_size[1]).toFixed(3); $('slt').value = +w.thick.toFixed(3);
+    } else $('slname').textContent = 'click a light in the list or on the image';
+    drawSL(slRects);
+  }
+  const slSet = o => SL.sel >= 0 && wsSend({ t: 'sl_set', i: SL.sel, ...o });
+  $('slon').onchange = () => slSet({ on: $('slon').checked });
+  ['slr', 'slg', 'slb'].forEach(id => $(id).addEventListener('change', () => slSet({ L: ['slr', 'slg', 'slb'].map(i => +$(i).value) })));
+  document.querySelectorAll('.slk').forEach(b => b.onclick = () => { const w = SL.items[SL.sel]; if (w) slSet({ L: w.L.map(x => x * +b.dataset.k) }); });
+  ['slw', 'slh'].forEach(id => $(id).addEventListener('change', () => slSet({ half_size: [+$('slw').value / 2, +$('slh').value / 2] })));
+  $('slt').addEventListener('change', () => slSet({ thick: +$('slt').value }));
+  document.querySelectorAll('.slm').forEach(b => b.onclick = () => SL.sel >= 0 &&
+    wsSend({ t: 'sl_nudge', i: SL.sel, [b.dataset.a]: +b.dataset.s * (+$('slstep').value || 0.05) }));
+  $('sldel').onclick = () => { if (SL.sel >= 0 && confirm(`Remove light ${SL.sel + 1} (${SL.items[SL.sel].name})?`)) wsSend({ t: 'sl_del', i: SL.sel }); };
+  $('slsave').onclick = () => wsSend({ t: 'sl_save' });
+  $('slshow').onchange = () => drawSL(slRects);
+  $('slclr').onchange = () => wsSend({ t: 'sl_view', cleared: $('slclr').checked });
+  function slGo(d) {
+    if (!MAPD || !MAPD.cams || !MAPD.cams.length) { $('msg').textContent = 'no capture views for this scene'; return; }
+    slView = ((slView + d) % MAPD.cams.length + MAPD.cams.length) % MAPD.cams.length;
+    const c = MAPD.cams[slView]; pos = c.slice(0, 3); setForward(c.slice(3)); sendPose(true); drawMap();
+    $('slvi').textContent = `${slView + 1} / ${MAPD.cams.length}`;
+  }
+  $('slvp').onclick = () => slGo(-1); $('slvn').onclick = () => slGo(1);
+  function drawSL(R) {
+    slRects = R || [];
+    const show = document.body.classList.contains('sltab') && ($('slshow').checked || (slMask && slMask.pts && slMask.pts.length));
+    if (!show) { $('slsvg').innerHTML = ''; return; }
+    if (!$('slshow').checked) slRects = [];
+    const B = img.getBoundingClientRect(), sx = B.width / W, sy = B.height / H, sv = $('slsvg');   // clipped to the image
+    Object.assign(sv.style, { left: `${B.left}px`, top: `${B.top}px`, width: `${B.width}px`, height: `${B.height}px` });
+    sv.setAttribute('viewBox', `0 0 ${B.width} ${B.height}`);
+    sv.innerHTML = slRects.map(([i, on, P]) => {
+      const pts = P.map(p => `${p[0] * sx},${p[1] * sy}`).join(' ');
+      const cx = P.reduce((a, p) => a + p[0], 0) / 4 * sx, cy = P.reduce((a, p) => a + p[1], 0) / 4 * sy;
+      return `<polygon class="${i === SL.sel ? 'sel' : on ? '' : 'off'}" points="${pts}"/><text x="${cx}" y="${cy}" text-anchor="middle">${i + 1}</text>`; }).join('')
+      + (slMask && slMask.pts ? slMask.pts.map((p, k) => `<circle cx="${p[0] * B.width}" cy="${p[1] * B.height}" r="5" fill="${slMask.labels[k] ? '#5dff8a' : '#ff5d5d'}"/>`).join('') : '');
+  }
+  window.addEventListener('resize', () => drawSL(slRects));
+  function setMarking(kind) {
+    slMarking = kind; img.classList.toggle('marking', !!kind);
+    $('slmw').classList.toggle('on', !!kind);
+    if (kind) $('msg').textContent = `drag a box tightly around the ${kind} (Esc cancels)`;
+  }
+  $('slmw').onclick = () => { setPicking(false); setMarking(slMarking ? null : $('slkind').value); };
+  // ---- SAM picking ----
+  let slPicking = false, slMask = null;
+  function setPicking(v) {
+    slPicking = v; img.classList.toggle('marking', v || !!slMarking); $('slpick').classList.toggle('on', v);
+    $('slsam').hidden = !v; $('slsamhint').hidden = !v;
+    if (v) { setMarking(null); wsSend({ t: 'sam_clear' }); $('msg').textContent = `click on the ${$('slkind').value.replace('_', ' ')} (first click loads SAM, ~15 s)`; }
+    else if (slMask && slMask.png) wsSend({ t: 'sam_clear' });
+  }
+  $('slpick').onclick = () => setPicking(!slPicking);
+  const samOk = () => wsSend({ t: 'sam_confirm', kind: $('slkind').value, into: $('slinto').checked ? SL.sel : -1 });
+  $('slok').onclick = samOk; $('slcyc').onclick = () => wsSend({ t: 'sam_cycle' });
+  $('slundo').onclick = () => wsSend({ t: 'sam_undo' }); $('slclrm').onclick = () => wsSend({ t: 'sam_clear' });
+  function drawMask() {
+    const mi = $('slmask'), B = img.getBoundingClientRect();
+    if (!slMask || !slMask.png || !document.body.classList.contains('sltab')) { mi.hidden = true; }
+    else { mi.src = slMask.png; Object.assign(mi.style, { left: `${B.left}px`, top: `${B.top}px`, width: `${B.width}px`, height: `${B.height}px` }); mi.hidden = false; }
+    drawSL(slRects);
+  }
+  window.addEventListener('resize', drawMask);
+  const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; } return c; };
+  // capture phase: in the scene-lights tab a click on an outline selects that light, and an armed
+  // "Mark" turns the drag into a box instead of looking around
+  img.addEventListener('mousedown', e => {
+    if (!document.body.classList.contains('sltab')) return;
+    if (slPicking && e.button === 2) { e.stopImmediatePropagation(); e.preventDefault();
+      const B = img.getBoundingClientRect();
+      wsSend({ t: 'sam_click', x: (e.clientX - B.left) / B.width, y: (e.clientY - B.top) / B.height, pos: false }); return; }
+    if (e.button !== 0) return;
+    const B = img.getBoundingClientRect(), p = [(e.clientX - B.left) / B.width * W, (e.clientY - B.top) / B.height * H];
+    if (slPicking) {
+      e.stopImmediatePropagation(); e.preventDefault();
+      wsSend({ t: 'sam_click', x: p[0] / W, y: p[1] / H, pos: !e.altKey });
+      $('msg').textContent = 'SAM…'; return;
+    }
+    if (slMarking) {
+      e.stopImmediatePropagation(); e.preventDefault();
+      slBox = { x0: e.clientX, y0: e.clientY, p0: p, B };
+      Object.assign($('slbox').style, { display: 'block', left: `${e.clientX}px`, top: `${e.clientY}px`, width: '0px', height: '0px' });
+      return;
+    }
+    if ($('slshow').checked) {
+      const hit = slRects.filter(r => inPoly(p[0], p[1], r[2])).map(r => r[0]);
+      if (hit.length) { e.stopImmediatePropagation(); e.preventDefault();
+        wsSend({ t: 'sl_sel', i: hit.includes(SL.sel) ? hit[(hit.indexOf(SL.sel) + 1) % hit.length] : hit[0] }); }
+    }
+  }, true);
+  window.addEventListener('mousemove', e => {
+    if (!slBox) return;
+    Object.assign($('slbox').style, { left: `${Math.min(e.clientX, slBox.x0)}px`, top: `${Math.min(e.clientY, slBox.y0)}px`,
+      width: `${Math.abs(e.clientX - slBox.x0)}px`, height: `${Math.abs(e.clientY - slBox.y0)}px` });
+    e.stopImmediatePropagation();
+  }, true);
+  window.addEventListener('mouseup', e => {
+    if (!slBox) return;
+    e.stopImmediatePropagation();
+    const B = slBox.B, p1 = [(e.clientX - B.left) / B.width * W, (e.clientY - B.top) / B.height * H], p0 = slBox.p0;
+    $('slbox').style.display = 'none'; slBox = null;
+    const cl = (v, m) => Math.max(0, Math.min(m, v));
+    if (Math.abs(p1[0] - p0[0]) < 3 || Math.abs(p1[1] - p0[1]) < 3) { $('msg').textContent = 'box too small — drag over the whole window / lamp'; return; }
+    wsSend({ t: 'sl_mark', kind: slMarking, x0: cl(p0[0], W), y0: cl(p0[1], H), x1: cl(p1[0], W), y1: cl(p1[1], H) });
+    $('msg').textContent = `fitting the ${slMarking}…`; setMarking(null);
+  }, true);
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.key === 'Escape' && slMarking) { setMarking(null); $('msg').textContent = ''; }
+    if (!document.body.classList.contains('sltab')) return;
+    if ((e.key === 'k' || e.key === 'K') && !e.metaKey && !e.ctrlKey) { setPicking(!slPicking); e.stopImmediatePropagation(); return; }
+    if (!slPicking) return;
+    const act = { Tab: () => wsSend({ t: 'sam_cycle' }), Enter: samOk, Backspace: () => wsSend({ t: 'sam_undo' }),
+                  Escape: () => (slMask && slMask.png ? wsSend({ t: 'sam_clear' }) : setPicking(false)) }[e.key];
+    if (act) { act(); e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  try { if (localStorage.getItem('ptv_tab') === 'sl') setTab(true); } catch (e) {}
+
+  connect();
+  // for scripted recordings: move the camera like a user would, the map follows
+  window.__getPose = () => ({ pos: [...pos], fwd: forward() });
+  window.__setPose = (p, f) => { pos = [...p]; setForward(f); sendPose(true); drawMap(); };
+
+  // the image fills the stage at any render resolution (a 128x128 preview is not a stamp in the middle)
+  function fitView() {
+    const S = $('stage').getBoundingClientRect(), k = Math.min(S.width / W, S.height / H);
+    img.style.width = `${Math.floor(W * k)}px`; img.style.height = `${Math.floor(H * k)}px`;
+  }
+  window.addEventListener('resize', fitView);
+  let lastRoi = null;
+  function drawRoi(r) {
+    const b = $('roibox');
+    lastRoi = r;
+    if (!r || !$('roibox_on').checked) { b.style.display = 'none'; return; }
+    const R = img.getBoundingClientRect(), sx = R.width / W, sy = R.height / H;
+    Object.assign(b.style, { display: 'block', left: `${R.left + r[0] * sx}px`, top: `${R.top + r[1] * sy}px`,
+                             width: `${r[2] * sx}px`, height: `${r[3] * sy}px` });
+  }
+  $('roibox_on').addEventListener('change', () => {
+    try { localStorage.setItem('ptv_roibox', $('roibox_on').checked ? '1' : '0'); } catch (e) {}
+    drawRoi(lastRoi);
+  });
+  try { if (localStorage.getItem('ptv_roibox') === '0') $('roibox_on').checked = false; } catch (e) {}
+  window.addEventListener('resize', () => drawRoi(lastRoi));
+  // ---- top-down map ----
+  const mapC = $('map'), mctx = mapC.getContext('2d');
+  let MAPD = null, mapImg = null, objsOnMap = [], camHover = -1;
+  function camAt(e) {                                   // capture camera within 7 px of the mouse, or -1
+    if (!MAPD || !MAPD.cams) return -1;
+    const r = mapC.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * mapC.width, my = (e.clientY - r.top) / r.height * mapC.height;
+    let best = -1, bd = 49;
+    MAPD.cams.forEach((c, i) => { const [x, y] = w2m(c.slice(0, 3)), d = (x - mx) ** 2 + (y - my) ** 2; if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  mapC.addEventListener('mousemove', e => { const h = camAt(e); if (h !== camHover) { camHover = h; drawMap(); } });
+  mapC.addEventListener('mouseleave', () => { camHover = -1; drawMap(); });
+  function setMap(M) {
+    MAPD = M; mapImg = new Image(); mapImg.onload = () => {
+      const s = Math.min(300 / M.w, 300 / M.h); mapC.width = Math.round(M.w * s); mapC.height = Math.round(M.h * s); drawMap(); };
+    mapImg.src = M.png;
+  }
+  const w2m = p => { const s = mapC.width / MAPD.w;
+    return [(dot(p, MAPD.A) - MAPD.lo[0]) * MAPD.scale * s, (dot(p, MAPD.B) - MAPD.lo[1]) * MAPD.scale * s]; };
+  function drawMap() {
+    if (!MAPD || !mapImg || !mapImg.complete || $('mapbox').dataset.hidden) return;
+    mctx.drawImage(mapImg, 0, 0, mapC.width, mapC.height);
+    for (let i = 0; i < (MAPD.cams || []).length; i++) {           // capture cameras: click one to take its view
+      const c = MAPD.cams[i], [x, y] = w2m(c.slice(0, 3));
+      mctx.fillStyle = i === camHover ? '#9fd0ff' : 'rgba(90,150,225,.75)';
+      mctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+    }
+    if (camHover >= 0) {
+      const c = MAPD.cams[camHover], [x, y] = w2m(c.slice(0, 3)), d = [dot(c.slice(3), MAPD.A), dot(c.slice(3), MAPD.B)];
+      mctx.strokeStyle = '#9fd0ff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.moveTo(x, y);
+      mctx.lineTo(x + 14 * d[0], y + 14 * d[1]); mctx.stroke();
+    }
+    for (const o of objsOnMap) { const [x, y] = w2m(o.slice(1)); mctx.fillStyle = '#e0a33a';
+      mctx.beginPath(); mctx.arc(x, y, 4, 0, 7); mctx.fill(); }
+    const [x, y] = w2m(pos), f = forward(); const d = [dot(f, MAPD.A), dot(f, MAPD.B)], l = Math.hypot(...d) || 1;
+    const hf = 60 * Math.PI / 360 * (+$('fov').value || 60) / 60;           // half the horizontal fov
+    const ang = Math.atan2(d[1] / l, d[0] / l);
+    mctx.fillStyle = 'rgba(255,90,70,.25)'; mctx.beginPath(); mctx.moveTo(x, y);
+    mctx.arc(x, y, 40, ang - hf, ang + hf); mctx.closePath(); mctx.fill();
+    mctx.fillStyle = '#ff5a46'; mctx.beginPath(); mctx.arc(x, y, 5, 0, 7); mctx.fill();
+  }
+  mapC.addEventListener('mousedown', e => {
+    if (!MAPD) return;
+    const r = mapC.getBoundingClientRect(), s = mapC.width / MAPD.w;
+    const a = (e.clientX - r.left) / r.width * mapC.width / s / MAPD.scale + MAPD.lo[0];
+    const b = (e.clientY - r.top) / r.height * mapC.height / s / MAPD.scale + MAPD.lo[1];
+    const ci = camAt(e);
+    if (ci >= 0 && !e.shiftKey) {                      // a capture camera: its position and view
+      const c = MAPD.cams[ci]; pos = c.slice(0, 3); setForward(c.slice(3));
+      $('msg').textContent = `capture camera ${ci}`; sendPose(true); drawMap(); return;
+    }
+    const h = dot(pos, up), target = add(add(mul(MAPD.A, a), MAPD.B, b), up, h);
+    if (e.shiftKey) setForward(add(sub(target, pos), up, -dot(sub(target, pos), up)));
+    else pos = target;
+    sendPose(true); drawMap();
+  });
+  function setPanel(show) {
+    document.body.classList.toggle('nopanel', !show); requestAnimationFrame(() => { fitView(); drawRoi(lastRoi); });
+    try { localStorage.setItem('ptv_panel', show ? '1' : '0'); } catch (e) {}
+  }
+  function setHelp(show) {
+    $('help').style.display = show ? '' : 'none'; $('helpshow').style.display = show ? 'none' : 'block';
+    try { localStorage.setItem('ptv_help', show ? '1' : '0'); } catch (e) {}
+  }
+  $('helphide').onclick = () => setHelp(false);
+  $('helpshow').onclick = () => setHelp(true);
+  try { if (localStorage.getItem('ptv_help') === '0') setHelp(false); } catch (e) {}
+  $('panelhide').onclick = () => setPanel(false);
+  $('panelshow').onclick = () => setPanel(true);
+  try { if (localStorage.getItem('ptv_panel') === '0') setPanel(false); } catch (e) {}
+  $('maphide').onclick = () => { const hid = !$('mapbox').dataset.hidden;
+    if (hid) { $('mapbox').dataset.hidden = '1'; mapC.style.display = 'none'; $('maphide').textContent = 'map'; }
+    else { delete $('mapbox').dataset.hidden; mapC.style.display = ''; $('maphide').textContent = 'hide'; drawMap(); } };
+  document.querySelectorAll('#pbody details').forEach(d => {
+    try { const v = localStorage.getItem('ptv_' + d.id); if (v !== null) d.open = v === '1'; } catch (e) {}
+    d.addEventListener('toggle', () => { try { localStorage.setItem('ptv_' + d.id, d.open ? '1' : '0'); } catch (e) {} });
+  });
+  $('scene').addEventListener('change', () => {
+    $('msg').textContent = `switching to ${$('scene').value} (about a minute)…`; wsSend({ t: 'scene', name: $('scene').value }); });
+  // ---- mouse ----
+  const toPix = e => { const r = img.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+  let mx = 0, my = 0, btn = -1, pan = false;
+  img.addEventListener('contextmenu', e => e.preventDefault());
+  // left button: a click (< 5 px of travel) acts -- place the armed library object, or pick in
+  // object mode; a drag looks around, unless it started on an object in object mode (then it
+  // drags that object). Right / Shift drag pans.
+  let down = null, pickState = 'none';
+  img.addEventListener('mousedown', e => {
+    mx = e.clientX; my = e.clientY; btn = e.button; pan = e.button === 2 || e.shiftKey;
+    down = { x0: e.clientX, y0: e.clientY, moved: false, mode: 'look' };
+    if (placing && e.button === 0 && !e.shiftKey) down.mode = 'place';
+    else if (objMode && e.button === 0 && !e.shiftKey) {
+      down.mode = 'obj'; pickState = 'pending'; const [x, y] = toPix(e); wsSend({ t: 'pick', x, y });
+    }
+  });
+  window.addEventListener('mouseup', e => {
+    if (down && down.mode === 'place' && !down.moved && btn === 0) {
+      const [x, y] = toPix(e), kind = placeKind; setPlacing(false);
+      if (kind === 'obj') { $('add').disabled = true; $('msg').textContent = `loading ${$('lib').value}…`; wsSend({ t: 'add', file: $('lib').value, x, y }); }
+      else { $('msg').textContent = `adding a ${kind} light…`; wsSend({ t: 'ladd', kind, x, y }); }
+    }
+    btn = -1; down = null; dragging = false;
+  });
+  window.addEventListener('mousemove', e => {
+    if (btn < 0 || !down) return;
+    const dx = e.clientX - mx, dy = e.clientY - my; mx = e.clientX; my = e.clientY;
+    if (!down.moved && Math.hypot(e.clientX - down.x0, e.clientY - down.y0) > 4) down.moved = true;
+    if (!down.moved) return;
+    if (down.mode === 'obj' && pickState === 'obj') { const [x, y] = toPix(e); wsSend({ t: 'drag', x, y }); return; }
+    if (down.mode === 'obj' && pickState === 'pending') return;       // wait for the pick's answer
+    if (pan) { const s = 0.004; pos = add(add(pos, right(), -dx * s), up, dy * s); }
+    else { yaw += dx * 0.0025; pitch = Math.max(-1.5, Math.min(1.5, pitch - dy * 0.0025)); }
+    sendPose(false); drawMap();
+  });
+  img.addEventListener('wheel', e => { e.preventDefault(); pos = add(pos, forward(), -Math.sign(e.deltaY) * 0.15); sendPose(false); }, { passive: false });
+
+  // ---- keys ----
+  function setObjMode(v) { objMode = v; img.classList.toggle('obj', v); $('objmode').classList.toggle('on', v);
+    $('msg').textContent = v ? 'object mode: click / drag an object; arrows, PgUp/PgDn, , . + - adjust it (M or Esc: back to camera)' : 'camera mode: arrows turn the view'; }
+  $('objmode').onclick = () => setObjMode(!objMode);
+  $('reset').onclick = () => { if (home) { pos = [...home.pos]; setForward(home.fwd); sendPose(true); } };
+  $('focus').onclick = () => wsSend({ t: 'focus' });
+  $('save').onclick = () => wsSend({ t: 'save' });
+  $('saveview').onclick = () => wsSend({ t: 'save_view' });
+  $('clearviews').onclick = () => { if (confirm('Empty views.json of this scene?')) wsSend({ t: 'clear_views' }); };
+  let placing = false;
+  function setPlacing(v, kind = 'obj') { placing = v; placeKind = kind; img.classList.toggle('obj', v || objMode);
+    $('add').classList.toggle('on', v && kind === 'obj'); $('laddp').classList.toggle('on', v && kind === 'point'); $('ladda').classList.toggle('on', v && kind === 'area');
+    $('msg').textContent = !v ? '' : kind === 'obj' ? `click in the image where ${libName()} should stand (Esc cancels)`
+      : kind === 'point' ? 'click in the image: the light goes 30 cm off that surface (Esc cancels)' : 'click on a surface, e.g. the ceiling (Esc cancels)'; }
+  $('laddp').onclick = () => setPlacing(!(placing && placeKind === 'point'), 'point');
+  $('ladda').onclick = () => setPlacing(!(placing && placeKind === 'area'), 'area');
+  const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  const rgb2hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+  function fillLights(L) {
+    if (!L) return;
+    $('lsel').innerHTML = '<option value="-1">— no light selected —</option>' + L.items.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+    lightSel = L.sel; $('lsel').value = String(L.sel);
+    if (L.cur) { $('lpow').value = L.cur.power; $('lcol').value = rgb2hex(L.cur.color);
+      $('lsize').value = L.cur.size ? L.cur.size[0] : ''; $('lsize').disabled = L.cur.kind !== 'area';
+      $('lglow').value = L.cur.attach ? L.cur.attach.glow : ''; $('lglow').disabled = !L.cur.attach; }
+    if (lightSel >= 0) { picked = -1; $('objs').value = '-1'; if (!objMode) setObjMode(true); }
+  }
+  $('lsel').addEventListener('change', () => { wsSend({ t: 'lsel', i: +$('lsel').value }); $('lsel').blur(); });
+  $('lpow').addEventListener('change', () => wsSend({ t: 'lset', power: +$('lpow').value }));
+  $('lcol').addEventListener('input', () => wsSend({ t: 'lset', color: hex2rgb($('lcol').value) }));
+  $('lsize').addEventListener('change', () => wsSend({ t: 'lset', size: +$('lsize').value }));
+  $('ldel').onclick = () => wsSend({ t: 'ldel' });
+  $('lglow').addEventListener('change', () => wsSend({ t: 'lset', glow: +$('lglow').value }));
+  $('lampon').onclick = () => { if (picked < 0) { $('msg').textContent = 'select the lamp first'; return; } wsSend({ t: 'lamp' }); };
+  let lastMarks = [];
+  function drawMarks(L) {
+    lastMarks = L || [];
+    if (!$('lmarks_on').checked) { $('lmarks').innerHTML = ''; return; }
+    const R = img.getBoundingClientRect(), sx = R.width / W, sy = R.height / H;
+    $('lmarks').innerHTML = lastMarks.filter(l => l[1] >= 0 && l[1] <= W && l[2] >= 0 && l[2] <= H)
+      .map(l => `<span class="${l[3]}${l[0] === lightSel ? ' on' : ''}" style="left:${R.left + l[1] * sx}px;top:${R.top + l[2] * sy}px">${l[0] + 1}</span>`).join('');
+  }
+  window.addEventListener('resize', () => drawMarks(lastMarks));
+  try { $('lmarks_on').checked = localStorage.getItem('ptv_lmarks') === '1'; } catch (e) {}
+  $('lmarks_on').addEventListener('change', () => { try { localStorage.setItem('ptv_lmarks', $('lmarks_on').checked ? '1' : '0'); } catch (e) {} drawMarks(lastMarks); });
+  $('add').onclick = () => { if (!$('lib').value) return; setPlacing(!placing); };
+  $('remove').onclick = () => wsSend({ t: 'remove' });
+  function drawLib(m) {                              // thumbnail grid (the select stays the source of truth)
+    const groups = {};
+    for (const n of m.items) { const i = n.lastIndexOf('/'); (groups[i < 0 ? '' : n.slice(0, i)] ||= []).push(n); }
+    const cur = $('lib').value, q = $('libq').value.trim().toLowerCase(), cat = $('libcat').value;
+    for (const g of Object.keys(groups)) {
+      if (cat && g !== cat) { delete groups[g]; continue; }
+      groups[g] = groups[g].filter(n => !q || n.toLowerCase().includes(q));
+      if (!groups[g].length) delete groups[g];
+    }
+    if (!Object.keys(groups).length) { $('libgrid').innerHTML = '<div class="empty">no object matches</div>'; return; }
+    $('libgrid').innerHTML = Object.keys(groups).sort().map(g => `${g ? `<div class="cat">${g}</div>` : ''}<div class="tiles">` +
+      groups[g].map(n => { const t = (m.thumbs || {})[n], nm = n.slice(n.lastIndexOf('/') + 1).replace(/\.glb$/, '').replace(/^[A-Z]_(?=[A-Z])/, '').replace(/__\d+px(_\d+)?$/, '').replace(/_/g, ' ');
+        return `<div class="tile${n === cur ? ' on' : ''}" data-f="${n}" title="${n}">` +
+          (t ? `<img src="${t}" alt="${nm}">` : `<div class="ph">${m.pending ? 'rendering…' : 'no preview'}</div>`) +
+          `<span>${nm}</span></div>`; }).join('') + '</div>').join('');
+    $('libgrid').querySelectorAll('.tile').forEach(el => el.onclick = () => {
+      $('lib').value = el.dataset.f; showLibSel();
+      $('libgrid').querySelectorAll('.tile').forEach(x => x.classList.toggle('on', x === el));
+      if (!placing) $('add').onclick();                 // a click on a thumbnail arms "click where it should stand"
+    });
+  }
+  let libMsg = null, libSig = '';
+  const libName = () => { const v = $('lib').value || ''; return v.slice(v.lastIndexOf('/') + 1).replace(/\.glb$/, ''); };
+  function showLibSel() { $('libsel').textContent = $('lib').value ? `chosen: ${libName()}` : 'click a thumbnail, then click in the image'; }
+  $('libq').addEventListener('input', () => libMsg && drawLib(libMsg));
+  $('libcat').addEventListener('change', () => libMsg && drawLib(libMsg));
+  let objsSig = '';
+  function fillObjs(names) {
+    if (JSON.stringify(names) === objsSig) return;     // rebuilding the menu closes it while it is open
+    objsSig = JSON.stringify(names);
+    const cur = $('objs').value;
+    $('objs').innerHTML = '<option value="-1">— none —</option>' + names.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+    if ([...$('objs').options].some(o => o.value === cur)) $('objs').value = cur;
+  }
+  $('objs').addEventListener('change', () => { picked = +$('objs').value; if (picked >= 0) { lightSel = -1; $('lsel').value = '-1'; wsSend({ t: 'lsel', i: -1 }); } wsSend({ t: 'select', obj: picked }); $('objs').blur();
+    if (picked >= 0 && !objMode) setObjMode(true); });
+  // keyboard nudges of the selected object, relative to the view:
+  // arrows move on the floor (Shift x4, Alt /5), PageUp/PageDown or U/J lift, , . turn
+  const CODE_KEY = { Comma: ',', Period: '.', Minus: '-', Slash: '-', Equal: '+', BracketRight: '+', NumpadAdd: '+', NumpadSubtract: '-' };
+  function objKey(e) {
+    if (!e.altKey) return e.key;
+    if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3).toLowerCase();
+    return CODE_KEY[e.code] || e.key;
+  }
+  function nudge(e) {
+    if (objMode && lightSel >= 0) {                     // a selected light: arrows move it, U/J lift
+      let st = +$('nstep').value || 0.05; if (e.shiftKey) st *= 4; if (e.altKey) st /= 5;
+      let f = forward(); f = norm(sub(f, mul(up, dot(f, up)))); const r = right(), kl = objKey(e).toLowerCase();
+      let d = null, dy = 0;
+      if (e.key === 'ArrowUp') d = mul(f, st); else if (e.key === 'ArrowDown') d = mul(f, -st);
+      else if (e.key === 'ArrowRight') d = mul(r, st); else if (e.key === 'ArrowLeft') d = mul(r, -st);
+      else if (e.key === 'PageUp' || kl === 'u') dy = st; else if (e.key === 'PageDown' || kl === 'j') dy = -st;
+      else return false;
+      wsSend({ t: 'lnudge', d: d || [0, 0, 0], dy }); $('msg').textContent = `light ${lightSel + 1}: ${d ? 'move' : 'lift'} ${st.toFixed(3)} m`;
+      return true;
+    }
+    if (!objMode || picked < 0) return e.key.startsWith('Arrow');   // arrows turn the view instead (tick)
+    let st = +$('nstep').value || 0.05; if (e.shiftKey) st *= 4; if (e.altKey) st /= 5;
+    let f = forward(); f = norm(sub(f, mul(up, dot(f, up)))); const r = right();
+    let d = null, dy = 0, dyaw = 0, dscale = 1, dpitch = 0, droll = 0, upright = false;
+    const ta = e.shiftKey ? 15 : e.altKey ? 1 : 5, key = objKey(e), kl = key.toLowerCase();
+    if (e.key === 'ArrowUp') d = mul(f, st);
+    else if (e.key === 'ArrowDown') d = mul(f, -st);
+    else if (e.key === 'ArrowRight') d = mul(r, st);
+    else if (e.key === 'ArrowLeft') d = mul(r, -st);
+    else if (e.key === 'PageUp' || kl === 'u') dy = st;
+    else if (e.key === 'PageDown' || kl === 'j') dy = -st;
+    else if (key === ',' || key === '[') dyaw = e.shiftKey ? -45 : e.altKey ? -1 : -5;
+    else if (key === '.' || key === ']') dyaw = e.shiftKey ? 45 : e.altKey ? 1 : 5;
+    else if (key === '+' || key === '=') dscale = e.shiftKey ? 1.2 : e.altKey ? 1.01 : 1.05;
+    else if (key === '-' || key === '_') dscale = e.shiftKey ? 1 / 1.2 : e.altKey ? 1 / 1.01 : 1 / 1.05;
+    else if (kl === 't') dpitch = ta;
+    else if (kl === 'g') dpitch = -ta;
+    else if (kl === 'v') droll = -ta;
+    else if (kl === 'b') droll = ta;
+    else if (kl === 'r') upright = true;
+    else return false;
+    wsSend({ t: 'nudge', d: d || [0, 0, 0], dy, dyaw, dscale, dpitch, droll, upright });
+    $('msg').textContent = `key ${e.altKey ? '⌥ ' : ''}${e.shiftKey ? '⇧ ' : ''}${key} (${e.code}): ` + (dpitch ? `tip ${dpitch > 0 ? 'away' : 'towards'} ${Math.abs(dpitch)}°`
+      : droll ? `tip ${droll > 0 ? 'right' : 'left'} ${Math.abs(droll)}°` : upright ? 'upright' : dyaw ? `turn ${dyaw}°`
+      : dscale !== 1 ? `scale ×${dscale.toFixed(2)}` : dy ? `lift ${dy.toFixed(3)} m` : 'move');
+    return true;
+  }
+  $('snap').onclick = () => wsSend({ t: 'snapshot' });
+  const tiltSend = o => { if (picked < 0) { $('msg').textContent = 'select an object first'; return; }
+    wsSend({ t: 'nudge', d: [0, 0, 0], dy: 0, dyaw: 0, dscale: 1, ...o }); };
+  document.querySelectorAll('.tiltb').forEach(b => b.onclick = () => tiltSend({ dpitch: +b.dataset.p, droll: +b.dataset.r }));
+  $('upright').onclick = () => tiltSend({ upright: true });
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    const k = e.key.toLowerCase(); keys.add(k);
+    if (k === 'm') setObjMode(!objMode);
+    if (k === 'p') setPanel(document.body.classList.contains('nopanel'));
+    if (k === 'i') setHelp($('help').style.display === 'none');
+    if (e.key === 'Escape' && placing) setPlacing(false);
+    if (k === 'h') $('reset').onclick();
+    if (k === 'f') wsSend({ t: 'focus' });
+    const ok = objKey(e).length === 1 ? objKey(e).toLowerCase() : e.key;   // 'ArrowUp' etc. keep their case
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', ',', '.', '[', ']', '+', '=', '-', '_'].includes(ok)
+        || ok === 'u' || ok === 'j' || (objMode && picked >= 0 && ['t', 'g', 'v', 'b', 'r'].includes(ok))) {
+      if (nudge(e)) e.preventDefault();
+    }
+    if (e.key === 'Escape' && !placing && lightSel >= 0) { lightSel = -1; $('lsel').value = '-1'; wsSend({ t: 'lsel', i: -1 }); drawMarks(lastMarks); }
+    if (e.key === 'Escape' && !placing) { picked = -1; $('objs').value = '-1'; wsSend({ t: 'select', obj: -1 }); if (objMode) setObjMode(false); }
+  });
+  window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+  let tl = performance.now();
+  (function tick(t) {
+    const dt = Math.min(0.1, (t - tl) / 1000); tl = t;
+    const sp = (keys.has('shift') ? 2.4 : 0.8) * dt; let mv = false;
+    if (keys.has('w')) { pos = add(pos, forward(), sp); mv = true; }
+    if (keys.has('s')) { pos = add(pos, forward(), -sp); mv = true; }
+    if (keys.has('d')) { pos = add(pos, right(), sp); mv = true; }
+    if (keys.has('a')) { pos = add(pos, right(), -sp); mv = true; }
+    if (keys.has('e')) { pos = add(pos, up, sp); mv = true; }
+    if (keys.has('q')) { pos = add(pos, up, -sp); mv = true; }
+    if (!objMode || (picked < 0 && lightSel < 0)) {     // not moving an object / light: arrows turn the view
+      const tr = (keys.has('shift') ? 2.0 : 0.9) * dt;
+      if (keys.has('arrowleft'))  { yaw -= tr; mv = true; }
+      if (keys.has('arrowright')) { yaw += tr; mv = true; }
+      if (keys.has('arrowup'))    { pitch = Math.min(1.5, pitch + tr); mv = true; }
+      if (keys.has('arrowdown'))  { pitch = Math.max(-1.5, pitch - tr); mv = true; }
+    }
+    if (mv || dirty) { sendPose(false); drawMap(); }
+    requestAnimationFrame(tick);
+  })(tl);
+})();
+</script>
+</body>
+</html>
