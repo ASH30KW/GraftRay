@@ -75,7 +75,7 @@ and the `GRAFTRAY_*` environment variables that locate it.
 | benchmark ground truth | [Mitsuba 3](https://www.mitsuba-renderer.org/) (`cuda_ad_rgb` variant) | `pip install -e .[bench]` |
 | benchmark metrics | `torchmetrics[image]`, `lpips` | `pip install -e .[bench]` |
 | viewer tour recording | `playwright` + `playwright install chromium` | `pip install -e .[record]` |
-| textured insert previews (`graftray.composite.insert_glb_textured`) | [nvdiffrast](https://github.com/NVlabs/nvdiffrast) | not needed by the path tracer |
+| textured insert previews (`graftray.composite.insert_glb_textured`, `insert_object*`) and viewer object thumbnails (`graftray.viewer.pt_thumbs`) | [nvdiffrast](https://github.com/NVlabs/nvdiffrast) | optional; not needed by the path tracer |
 | hash-grid BRDF experiment (`graftray.tracer.gs_hashgrid_brdf`) | [tiny-cuda-nn](https://github.com/NVlabs/tiny-cuda-nn) | not needed by the paper pipeline |
 
 Scene reconstruction itself is not part of this repository: train 3DGS / 2DGS with your tool of choice (e.g.

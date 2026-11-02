@@ -25,3 +25,10 @@ third_party/
 *.glb
 *.exr
 *.mp4
+
+# editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+*.pth

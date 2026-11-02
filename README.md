@@ -53,7 +53,7 @@ graftray/
 ├── io/                    cameras.json / PLY / light-file I/O
 ├── bench/                 Benchmark ground truth (Mitsuba) and scoring
 ├── viewer/                Interactive viewer: launcher, WebSocket server, pt_viewer.html, tour recorder
-├── legacy/                Older helpers kept for reference (not used by the paper pipeline)
+├── legacy/                Older helpers (irradiance volume, per-Gaussian albedo fit); imported by measure_coverage and train_pbr_gsplat only
 └── paths.py               Repository / data roots and the script table
 configs/                   Scene configs for the viewer (example_scene.json)
 docs/                      INSTALL, PIPELINE (walkthrough, file formats, benchmark), SCENE_CONFIG, VIEWER

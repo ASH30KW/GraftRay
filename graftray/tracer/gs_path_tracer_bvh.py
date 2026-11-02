@@ -23,8 +23,8 @@ Output:
 
 Usage:
     python -m graftray.tracer.gs_path_tracer_bvh \\
-        --ply inputs/rooms/ply/Academic_Dorm_Room_Set.ply \\
-        --dataset inputs/rooms/rgbx_datasets/Academic_Dorm_Room_Set \\
+        --ply data/<scene>/point_cloud.ply \\
+        --dataset data/<scene>/dataset \\
         --materials-dir <same>/refined \\
         --samples 8 --max-bounces 2
 """

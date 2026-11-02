@@ -1294,12 +1294,13 @@ def main():
     ap.add_argument("--quake-engine", choices=["drake", "custom"], default="drake",
                     help="(quake-physics) drake = TRI Drake MultibodyPlant "
                          "(SceneSmith-style, accurate contact); custom = built-in "
-                         "2D penalty solver.")
+                         "2D penalty solver. Both simulators are not included in this release.")
     ap.add_argument("--box-tower", action="store_true", default=False,
                     help="Replace the glb object with a 3x3x3 stack of 27 boxes at "
                          "the chair location and throw a ball into it; Drake "
                          "(box_tower_sim) integrates the collision. Ignores --glb; "
-                         "the learned area light stays fixed while the boxes scatter.")
+                         "the learned area light stays fixed while the boxes scatter. "
+                         "The simulator (box_tower_sim) is not included in this release.")
     ap.add_argument("--ball-speed", type=float, default=6.5,
                     help="(box-tower) ball launch speed (m/s) into the stack.")
     ap.add_argument("--box-edge", type=float, default=0.26,
@@ -1675,7 +1676,10 @@ def main():
     pbr = None
     chair_ng = chair_tg = chair_bg = chair_uv = chair_matid = None
     if args.box_tower:
-        import graftray.composite.box_tower_sim as box_tower_sim
+        try:
+            import graftray.composite.box_tower_sim as box_tower_sim
+        except ImportError:
+            raise SystemExit("--box-tower needs graftray.composite.box_tower_sim (Drake), not included in this release")
         print("Box-tower: simulating 3x3x3 stack + thrown ball (Drake)…")
         tw = box_tower_sim.simulate(
             place_xz=tuple(args.place_xz), floor_y=args.floor_y,
@@ -2677,12 +2681,15 @@ def main():
     phys_xforms = None
     if args.quake_physics:
         import numpy as _np
-        if args.quake_engine == "drake":
+        try:
             from graftray.composite.drake_earthquake import simulate as _qsim
+            from graftray.composite.earthquake_sim import frame_transforms_3d
+        except ImportError:
+            raise SystemExit("--quake-physics needs the earthquake simulators, not included in this release")
+        if args.quake_engine == "drake":
             phys_xforms, geom = _qsim(quake_v0.cpu().numpy(), amp=args.quake_amp,
                                       n_frames=args.n_frames, fps=args.fps)
         else:
-            from graftray.composite.earthquake_sim import frame_transforms_3d
             phys_xforms, geom = frame_transforms_3d(
                 quake_v0.cpu().numpy(), amp=args.quake_amp,
                 n_frames=args.n_frames, fps=args.fps)

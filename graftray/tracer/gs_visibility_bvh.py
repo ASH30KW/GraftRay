@@ -14,8 +14,8 @@ Output:
 
 Usage:
     python -m graftray.tracer.gs_visibility_bvh \\
-        --ply inputs/rooms/ply/Academic_Dorm_Room_Set.ply \\
-        --dataset inputs/rooms/rgbx_datasets/Academic_Dorm_Room_Set \\
+        --ply data/<scene>/point_cloud.ply \\
+        --dataset data/<scene>/dataset \\
         --materials-dir <same>/refined_gi_bvh \\
         --samples 8
 """

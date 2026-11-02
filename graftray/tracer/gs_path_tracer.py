@@ -22,8 +22,8 @@ Output:
 
 Usage:
     python -m graftray.tracer.gs_path_tracer \\
-        --ply inputs/rooms/ply/Academic_Dorm_Room_Set.ply \\
-        --dataset inputs/rooms/rgbx_datasets/Academic_Dorm_Room_Set
+        --ply data/<scene>/point_cloud.ply \\
+        --dataset data/<scene>/dataset
 """
 from __future__ import annotations
 

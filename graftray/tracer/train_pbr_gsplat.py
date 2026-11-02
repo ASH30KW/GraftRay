@@ -33,8 +33,8 @@ Outputs:
 
 Run:
     python -m graftray.tracer.train_pbr_gsplat \
-        --ply inputs/rooms/ply/Modern_Minimalist_Living_Room.ply \
-        --dataset inputs/rooms/relightable_datasets/Modern_Minimalist_Living_Room
+        --ply data/<scene>/point_cloud.ply \
+        --dataset data/<scene>/dataset
 """
 from __future__ import annotations
 
