@@ -9,15 +9,24 @@ Technical University of Munich
 
 Official implementation of the paper.
 
-GraftRay inserts mesh objects into indoor scenes reconstructed with 2D or 3D Gaussian Splatting. The objects are lit
-by the scene and cast shadows and interreflections back onto it. GraftRay recovers per-Gaussian materials and
-normals from diffusion priors and models windows, lamps and ceiling panels as area lights whose radiance is fitted in
-closed form. It then path-traces the Gaussians and the inserted meshes together on RTX hardware, and transfers the
-change the objects make onto the original 3DGS rendering with a differential composite.
+Inserting virtual objects into scenes reconstructed with 2D or 3D Gaussian Splatting (2DGS/3DGS) matters for content
+creation, AR and synthetic data, and a realistic insertion must be lit by the scene and cast shadows onto it. Existing
+methods harmonize appearance in image space or approximate the illumination with an environment map, which cannot
+represent the near-field windows and lamps that dominate indoor lighting. GraftRay is a method for physically
+consistent mesh insertion into 2D/3D Gaussian scenes. It lifts materials and normals from diffusion-based 2D priors
+onto the Gaussians, models windows and lamps as analytic area emitters, and recovers their absolute radiance from
+ordinary LDR captures by treating saturated pixels as censored observations. A path tracer over Gaussians and meshes
+then produces view-consistent shading, interreflections and soft shadows, composited onto the original reconstruction.
+On FIPT, GraftRay outperforms recent baselines such as ComGS and EAG-PT in fidelity and shadow accuracy at competitive
+cost.
 
 Pipeline: RGB↔X (or DiffusionRenderer) priors on virtual views → back-projection of materials and normals onto the
 Gaussians → light marking (2D boxes or SAM in the viewer) + radiance fit → hybrid Gaussian + mesh path tracing
 (OptiX) → differential compositing.
+
+![Lifting materials and normals onto the Gaussians](assets/pipeline.jpg)
+
+*Materials and normals from the RGB↔X prior are back-projected onto the Gaussians along each camera ray (Fig. 2 of the paper).*
 
 What the command-line tools do (each is a script in `scripts/`; `--help` lists every option):
 
