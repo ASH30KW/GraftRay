@@ -3,7 +3,7 @@
 **Jinxin Ai · Matthias Nießner**
 Technical University of Munich
 
-[arXiv](https://arxiv.org/abs/2610.37036) &nbsp;·&nbsp; [Project page](https://www.jinxinai.org/graftray/) &nbsp;·&nbsp; [Video](https://www.youtube.com/watch?v=Q63ylHDkbTo)
+[arXiv](https://arxiv.org/abs/2610.37036) &nbsp;·&nbsp; [Project page](https://www.jinxinai.org/graftray/) &nbsp;·&nbsp; [Video](https://www.youtube.com/watch?v=_uai3whO1rE)
 
 ![GraftRay teaser](assets/teaser.jpg)
 
